@@ -27,4 +27,5 @@ Contact the admin. It helps to tell them:
 
 - **Which app** you were using
 - **What you clicked** right before the problem
+- **When** it happened, roughly
 - A **screenshot** of any error message
