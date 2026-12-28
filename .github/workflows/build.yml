@@ -34,10 +34,11 @@ jobs:
         run: |
           docker run --detach --name site --user 1000:1000 --read-only --tmpfs /tmp:uid=1000 \
             --cap-drop ALL --security-opt no-new-privileges --publish 127.0.0.1:3000:3000 "$IMAGE:$VERSION"
-          for path in / /account /help; do
-            curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 \
-              --output /dev/null --write-out "$path %{http_code}\n" "http://127.0.0.1:3000$path"
-          done || { docker logs site; exit 1; }
+          check() {
+            curl --silent --show-error --fail --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 \
+              --output /dev/null --write-out "$1 %{http_code}\n" "http://127.0.0.1:3000$1"
+          }
+          check / && check /account && check /help || { docker logs site; exit 1; }
       - name: Publish
         if: github.event_name == 'push'
         env:
