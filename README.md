@@ -17,10 +17,10 @@ npm ci && npm run build
 
 ## Deploy
 
-1. A push to `main` calls the GitHub webhook of the Komodo stack `docs`.
-2. Komodo pulls the repo and builds the image.
-3. If the build passes, the container is replaced. If it fails (for example on a broken internal link), the old site stays up.
+A push to `main` runs the `build` GitHub Action. It builds the site into an image, checks that it answers, and publishes it as `ghcr.io/masonbesmer/docs:1.0.<number>`. The new version is then rolled out from a separate repo.
 
-The `build` GitHub Action runs the same build and fails when the site doesn't build. It does not deploy.
+If the build fails (for example on a broken internal link), nothing is published and the old site stays up.
+
+The site is also still built and deployed the old way, by a Komodo webhook on every push, until the move is finished.
 
 To undo a change: `git revert` it and push.

@@ -1,18 +1,48 @@
-# Check only: Komodo deploys pushes to main. This emails you when a push doesn't build.
+# Builds the site into an image and checks it. Pushes to main also publish it.
 name: build
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/masonbesmer/docs
+      VERSION: 1.0.${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
+          persist-credentials: false
+      # Fails on broken internal links
+      - name: Build
+        run: |
+          docker build --pull --tag "$IMAGE:$VERSION" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" .
+      - name: Check that it runs without root on a read-only disk
+        run: |
+          docker run --detach --name site --user 1000:1000 --read-only --tmpfs /tmp:uid=1000 \
+            --cap-drop ALL --security-opt no-new-privileges --publish 127.0.0.1:3000:3000 "$IMAGE:$VERSION"
+          for path in / /account /help; do
+            curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 \
+              --output /dev/null --write-out "$path %{http_code}\n" "http://127.0.0.1:3000$path"
+          done || { docker logs site; exit 1; }
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker logout ghcr.io

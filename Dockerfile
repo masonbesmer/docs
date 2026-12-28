@@ -6,7 +6,8 @@ COPY . .
 # Fails on broken internal links (onBrokenLinks: throw), which stops the deploy
 RUN npm run build
 
-FROM nginx:1.30-alpine
+# Runs without root
+FROM nginxinc/nginx-unprivileged:1.30-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /site/build /usr/share/nginx/html
 EXPOSE 3000
